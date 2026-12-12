@@ -27,14 +27,10 @@ export async function getMarket(related?: string) {
       ...(related ? [related] : []),
     ]),
   ];
-  const [myr, usd, global, trending, categories, news] = await Promise.all([
+  const [myr, global, trending, categories, news] = await Promise.all([
     gecko<Coin[]>(
       `/coins/markets?vs_currency=myr&ids=${tracked.join(",")}&sparkline=true&price_change_percentage=24h,7d`,
       "markets-myr",
-    ),
-    gecko<Coin[]>(
-      `/coins/markets?vs_currency=usd&ids=${tracked.join(",")}&sparkline=true&price_change_percentage=24h,7d`,
-      "markets-usd",
     ),
     gecko<Global>("/global", "global"),
     gecko<Trending>("/search/trending", "trending"),
@@ -66,13 +62,31 @@ export async function getMarket(related?: string) {
       };
   }
   const top = movers(coins);
-  if (selected && !top.includes(selected)) top.push(selected);
-  const cards = await Promise.all(
-    top.map(async (coin) => {
-      const detail = await gecko<{ categories: string[] }>(
-        `/coins/${coin.id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false`,
-        "coin-" + coin.id,
-      );
+  const cardCoins =
+    selected && !top.includes(selected) ? [...top, selected] : top;
+  const results = await Promise.all(
+    cardCoins.map(async (coin) => {
+      const relatedSample = selected === coin ? relatedChart : null;
+      const isMover = top.includes(coin);
+      const chartPath = `/coins/${coin.id}/market_chart`;
+      const [detail, myrChart, usdChart] = await Promise.all([
+        gecko<{ categories: string[] }>(
+          `/coins/${coin.id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false`,
+          "coin-" + coin.id,
+        ),
+        isMover
+          ? gecko<Chart>(
+              `${chartPath}?vs_currency=myr&days=7`,
+              "chart-" + coin.id,
+            )
+          : relatedSample,
+        isMover
+          ? gecko<Chart>(
+              `${chartPath}?vs_currency=usd&days=7`,
+              "chart-usd-" + coin.id,
+            )
+          : null,
+      ]);
       const article = (
         Array.isArray(news?.data?.data) ? news.data.data : []
       ).find(
@@ -80,12 +94,12 @@ export async function getMarket(related?: string) {
           item.title?.toLowerCase().includes(coin.name.toLowerCase()) &&
           /^https?:\/\//.test(item.url ?? ""),
       );
-      const chart = selected === coin ? relatedChart : null;
       const reasons = whyMoved({
         coin,
-        chartSource: chart ? `/coins/${coin.id}/market_chart (MYR)` : undefined,
+        chartSource: relatedSample ? `${chartPath} (MYR)` : undefined,
         btc: coins.find((row) => row.id === "bitcoin"),
-        usd: usd?.data.find((row) => row.id === coin.id),
+        myrChart: myrChart?.data,
+        usdChart: usdChart?.data,
         market: coins,
         trending: trending?.data,
         categories: categories?.data,
@@ -99,10 +113,10 @@ export async function getMarket(related?: string) {
       const sources = [
         ...new Set(reasons.flatMap((reason) => reason.endpoints)),
       ].map((endpoint) => {
-        const sample = endpoint.includes("market_chart")
-          ? chart
-          : endpoint.includes("(USD)")
-            ? usd
+        const sample = endpoint === `${chartPath} (MYR)`
+          ? myrChart
+          : endpoint === `${chartPath} (USD)`
+            ? usdChart
             : endpoint.startsWith("/coins/markets")
               ? myr
               : endpoint === "/coins/categories"
@@ -115,28 +129,24 @@ export async function getMarket(related?: string) {
                       ? news
                       : detail;
         const time =
-          sample === myr
+          endpoint === "/coins/markets (MYR)"
             ? coin.last_updated
-            : sample === usd
-              ? usd?.data.find((row) => row.id === coin.id)?.last_updated
-              : sample === global && global
-                ? new Date(global.data.data.updated_at * 1000).toISOString()
-                : sample === categories
-                  ? categories?.data
-                      .filter(
-                        (row) =>
-                          detail?.data.categories?.includes(row.name) &&
-                          row.market_cap_change_24h != null,
-                      )
-                      .sort(
-                        (a, b) => (b.market_cap ?? 0) - (a.market_cap ?? 0),
-                      )[0]?.updated_at
-                  : sample === chart
-                    ? coin.last_updated
-                    : undefined;
+            : sample === global && global
+              ? new Date(global.data.data.updated_at * 1000).toISOString()
+              : sample === categories
+                ? categories?.data
+                    .filter(
+                      (row) =>
+                        detail?.data.categories?.includes(row.name) &&
+                        row.market_cap_change_24h != null,
+                    )
+                    .sort(
+                      (a, b) => (b.market_cap ?? 0) - (a.market_cap ?? 0),
+                    )[0]?.updated_at
+                : undefined;
         return { endpoint, time: time ?? sample?.fetchedAt ?? null };
       });
-      return { coin, reasons, sources, detail };
+      return { card: { coin, reasons, sources, detail }, myrChart, usdChart };
     }),
   );
   return {
@@ -145,15 +155,18 @@ export async function getMarket(related?: string) {
     global,
     trending,
     categories,
-    cards,
+    cards: results.map(({ card }) => card),
     status: reportMode([
       myr,
-      usd,
       global,
       trending,
       categories,
       relatedChart,
-      ...cards.map((card) => card.detail),
+      ...results.flatMap(({ card, myrChart, usdChart }) => [
+        card.detail,
+        myrChart,
+        usdChart,
+      ]),
     ]),
   };
 }

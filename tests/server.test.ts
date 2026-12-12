@@ -64,6 +64,44 @@ it("uses a public request without credentials and sanitizes upstream errors", as
   expect(await gecko("/unavailable")).toBeNull();
 });
 
+it("requests USD charts only for the five movers and uses chart fixtures on fallback", async () => {
+  vi.stubEnv("RINGGIT_DATA_MODE", "");
+  vi.stubEnv("COINGECKO_API_KEY", "");
+  const fetcher = vi.fn(async (url: string) => {
+    void url;
+    return new Response(null, { status: 503 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { getMarket, movers } = await import("../lib/market");
+  const report = await getMarket("wrapped-solana");
+  const top = movers(report.coins);
+  expect(top).toHaveLength(5);
+  expect(report.cards).toHaveLength(6);
+  expect(report.status.mode).toBe("fixture");
+  expect(
+    fetcher.mock.calls
+      .map(([url]) => new URL(url))
+      .filter((url) => url.searchParams.get("vs_currency") === "usd")
+      .map((url) => url.pathname + url.search)
+      .sort(),
+  ).toEqual(
+    top
+      .map((coin) => `/api/v3/coins/${coin.id}/market_chart?vs_currency=usd&days=7`)
+      .sort(),
+  );
+  for (const { coin, reasons, sources } of report.cards.slice(0, 5)) {
+    const endpoints = [
+      `/coins/${coin.id}/market_chart (MYR)`,
+      `/coins/${coin.id}/market_chart (USD)`,
+    ];
+    expect(reasons.find((reason) => reason.rule === "Currency effect")?.endpoints)
+      .toEqual(endpoints);
+    for (const endpoint of endpoints) {
+      expect(sources).toContainEqual({ endpoint, time: expect.any(String) });
+    }
+  }
+});
+
 it("serves Action metadata, preflight, mapping, and transaction-free wallet link", async () => {
   vi.stubEnv("RINGGIT_DATA_MODE", "fixture");
   const action = await import("../app/api/actions/weekly/route");

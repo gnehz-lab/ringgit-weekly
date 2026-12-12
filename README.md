@@ -21,13 +21,13 @@ Open [http://localhost:3000](http://localhost:3000). Select **Solana wallet → 
 | Endpoint | Purpose |
 | --- | --- |
 | `/global` | Global MYR market value, 24-hour USD change and Bitcoin share |
-| `/coins/markets` | MYR prices, market values, volumes, sparklines, and returns. USD returns quantify the exchange-rate effect |
+| `/coins/markets` | MYR prices, market values, volumes, sparklines, and returns |
 | `/search/trending` | CoinGecko search interest and trending list |
 | `/coins/categories` | Compare sector market value changes with the global 24-hour change |
 | `/coins/{id}` | Find a mover’s sector memberships |
 | `/coins/solana/contract/{mint}` | Resolve public Solana mints to CoinGecko IDs |
 | `/simple/price` | Batched MYR wallet valuations when a chart quote is unavailable |
-| `/coins/{id}/market_chart` | Compare first and latest prices in the seven-day MYR window for wallet PnL and related explanations |
+| `/coins/{id}/market_chart` | Compare first and latest seven-day MYR prices for wallet PnL. For top movers, use both MYR and USD charts and report the difference in seven-day returns as the currency effect |
 | `/news` | Optional CoinGecko headlines linked from mover explanations when authenticated and available |
 
 Server-rendered reports and the same-origin APIs share a three-minute, in-memory request cache with coalescing. The PNG credits CoinGecko and prints its URL. The site links credits next to the data. [Data provided by CoinGecko](https://www.coingecko.com/)

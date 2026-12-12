@@ -4,7 +4,8 @@ import { totals, positionPnl } from "../lib/pnl";
 import { validAddress } from "../lib/address";
 import { parseWallet, type WalletSnapshot } from "../lib/solana";
 import { readFixture } from "../lib/fixtures";
-import type { Coin } from "../lib/types";
+import { myr } from "../lib/format";
+import type { Chart, Coin } from "../lib/types";
 
 const row: Coin = {
   id: "solana",
@@ -28,7 +29,8 @@ describe("Why It Moved", () => {
   const base = {
     coin: row,
     btc,
-    usd: { ...row, price_change_percentage_7d_in_currency: 10 },
+    myrChart: { prices: [[1, 400], [2, 500], [3, 480]] } satisfies Chart,
+    usdChart: { prices: [[1, 100], [2, 90], [3, 110]] } satisfies Chart,
     market: [row, btc],
     trending: {
       coins: [{ item: { id: "solana", name: "Solana", symbol: "sol" } }],
@@ -50,7 +52,7 @@ describe("Why It Moved", () => {
     const rules = whyMoved(base);
     expect(rules.map((rule) => rule.endpoints)).toEqual([
       ["/coins/markets (MYR)"],
-      ["/coins/markets (MYR)", "/coins/markets (USD)"],
+      ["/coins/solana/market_chart (MYR)", "/coins/solana/market_chart (USD)"],
       ["/coins/solana (categories)", "/coins/categories", "/global"],
       ["/search/trending"],
       ["/coins/markets (MYR)"],
@@ -58,7 +60,7 @@ describe("Why It Moved", () => {
     ]);
     for (const [index, text] of [
       "10.00 percentage points above",
-      "+4.55%",
+      "+20.00% in MYR and +10.00% in USD. The USD/MYR effect was +10.00 percentage points.",
       "+3.00% versus +1.00%",
       "appeared",
       "15.00% median",
@@ -85,7 +87,17 @@ describe("Why It Moved", () => {
       ),
     ).toBe(false);
     expect(
-      whyMoved({ ...base, usd: undefined }).some(
+      whyMoved({ ...base, usdChart: undefined }).some(
+        (rule) => rule.rule === "Currency effect",
+      ),
+    ).toBe(false);
+    expect(
+      whyMoved({ ...base, myrChart: undefined }).some(
+        (rule) => rule.rule === "Currency effect",
+      ),
+    ).toBe(false);
+    expect(
+      whyMoved({ ...base, myrChart: { prices: [[1, 400]] } }).some(
         (rule) => rule.rule === "Currency effect",
       ),
     ).toBe(false);
@@ -110,6 +122,17 @@ describe("Why It Moved", () => {
       ),
     ).toBe(false);
   });
+});
+
+it.each([
+  [0.000034123, "RM 0.00003412"],
+  [-0.000000052789, "−RM 0.00000005279"],
+  [0.25, "RM 0.25"],
+  [1, "RM 1.00"],
+  [0, "RM 0.00"],
+  [null, "—"],
+] as const)("formats %s as %s", (value, formatted) => {
+  expect(myr(value)).toBe(formatted);
 });
 
 it("estimates PnL, excludes unpriced rows and handles missing history", () => {

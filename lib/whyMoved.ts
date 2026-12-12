@@ -1,4 +1,4 @@
-import type { Category, Coin, Trending } from "./types";
+import type { Category, Chart, Coin, Trending } from "./types";
 import { percent } from "./format";
 
 export type Reason = {
@@ -15,12 +15,22 @@ const ratio = (coin: Coin) =>
     ? (coin.total_volume / coin.market_cap) * 100
     : null;
 const points = (n: number) => Math.abs(n).toFixed(2) + " percentage points";
+const chartChange = (chart?: Chart) => {
+  const prices = chart?.prices;
+  if (!prices || prices.length < 2) return null;
+  const first = prices[0]?.[1];
+  const last = prices.at(-1)?.[1];
+  return numeric(first) && first > 0 && numeric(last) && last > 0
+    ? (last / first - 1) * 100
+    : null;
+};
 
 export function whyMoved(input: {
   coin: Coin;
   chartSource?: string;
   btc?: Coin;
-  usd?: Coin;
+  myrChart?: Chart;
+  usdChart?: Chart;
   market: Coin[];
   trending?: Trending;
   categories?: Category[];
@@ -32,7 +42,8 @@ export function whyMoved(input: {
     coin,
     chartSource,
     btc,
-    usd,
+    myrChart,
+    usdChart,
     market,
     categories,
     membership,
@@ -43,7 +54,8 @@ export function whyMoved(input: {
   const reasons: Reason[] = [];
   const own = change(coin);
   const benchmark = change(btc);
-  const usdChange = change(usd);
+  const myrChange = chartChange(myrChart);
+  const usdChange = chartChange(usdChart);
   if (coin.id !== "bitcoin" && numeric(own) && numeric(benchmark)) {
     const gap = own - benchmark;
     reasons.push({
@@ -58,14 +70,14 @@ export function whyMoved(input: {
       ],
     });
   }
-  if (numeric(own) && numeric(usdChange) && usdChange > -100) {
-    const impliedFx = ((1 + own / 100) / (1 + usdChange / 100) - 1) * 100;
+  if (numeric(myrChange) && numeric(usdChange)) {
+    const gap = myrChange - usdChange;
     reasons.push({
       rule: "Currency effect",
-      text: `Data shows ${percent(own)} in MYR and ${percent(usdChange)} in USD, a gap of ${points(own - usdChange)}. These returns imply a ${percent(impliedFx)} move in USD/MYR.`,
+      text: `Seven-day prices changed ${percent(myrChange)} in MYR and ${percent(usdChange)} in USD. The USD/MYR effect was ${gap > 0 ? "+" : gap < 0 ? "−" : ""}${points(gap)}.`,
       endpoints: [
-        chartSource ?? "/coins/markets (MYR)",
-        "/coins/markets (USD)",
+        `/coins/${coin.id}/market_chart (MYR)`,
+        `/coins/${coin.id}/market_chart (USD)`,
       ],
     });
   }

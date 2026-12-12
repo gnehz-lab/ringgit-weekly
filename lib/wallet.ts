@@ -99,6 +99,12 @@ export async function getWallet(address: string) {
           : (coin?.last_updated ?? null)),
     };
   });
+  // Show priced holdings first, largest RM value first; unpriced tokens follow.
+  positions.sort((a, b) => {
+    const va = a.price !== null ? a.qty * a.price : -1;
+    const vb = b.price !== null ? b.qty * b.price : -1;
+    return vb - va;
+  });
   return {
     address,
     isExample,
