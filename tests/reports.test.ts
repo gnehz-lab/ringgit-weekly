@@ -4,7 +4,7 @@ import { totals, positionPnl } from "../lib/pnl";
 import { validAddress } from "../lib/address";
 import { parseWallet, type WalletSnapshot } from "../lib/solana";
 import { readFixture } from "../lib/fixtures";
-import { myr } from "../lib/format";
+import { myr, myrAmount } from "../lib/format";
 import type { Chart, Coin } from "../lib/types";
 
 const row: Coin = {
@@ -125,14 +125,24 @@ describe("Why It Moved", () => {
 });
 
 it.each([
+  [0.00000783, "RM 0.00000783"],
   [0.000034123, "RM 0.00003412"],
   [-0.000000052789, "−RM 0.00000005279"],
   [0.25, "RM 0.25"],
   [1, "RM 1.00"],
   [0, "RM 0.00"],
   [null, "—"],
-] as const)("formats %s as %s", (value, formatted) => {
+] as const)("formats MYR unit price %s as %s", (value, formatted) => {
   expect(myr(value)).toBe(formatted);
+});
+
+it.each([
+  [-0.02328, "−RM 0.02"],
+  [44057.5449, "RM 44,057.54"],
+  [0, "RM 0.00"],
+  [null, "—"],
+] as const)("formats MYR amount %s as %s", (value, formatted) => {
+  expect(myrAmount(value)).toBe(formatted);
 });
 
 it("estimates PnL, excludes unpriced rows and handles missing history", () => {

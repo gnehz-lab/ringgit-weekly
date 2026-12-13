@@ -5,11 +5,15 @@ const currency = new Intl.NumberFormat("en-MY", {
 const smallCurrency = new Intl.NumberFormat("en-MY", {
   maximumSignificantDigits: 4,
 });
+export const myrAmount = (value: number | null | undefined) =>
+  value == null
+    ? "—"
+    : (value < 0 ? "−" : "") + "RM " + currency.format(Math.abs(value));
 export const myr = (value: number | null | undefined) => {
-  if (value == null) return "—";
-  const magnitude = Math.abs(value);
-  const formatter = magnitude > 0 && magnitude < 1 ? smallCurrency : currency;
-  return (value < 0 ? "−" : "") + "RM " + formatter.format(magnitude);
+  if (value != null && value !== 0 && Math.abs(value) < 1) {
+    return (value < 0 ? "−" : "") + "RM " + smallCurrency.format(Math.abs(value));
+  }
+  return myrAmount(value);
 };
 export const percent = (value: number | null | undefined) =>
   value == null ? "—" : (value > 0 ? "+" : "") + value.toFixed(2) + "%";

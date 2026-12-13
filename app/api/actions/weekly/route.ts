@@ -1,7 +1,7 @@
 import { validAddress } from "../../../../lib/address";
 import { actionJson, OPTIONS } from "../../../../lib/actions";
 import { getWallet } from "../../../../lib/wallet";
-import { myr } from "../../../../lib/format";
+import { myrAmount } from "../../../../lib/format";
 export { OPTIONS };
 
 export async function GET(request: Request) {
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (address) {
     try {
       const wallet = await getWallet(address);
-      description = `${wallet.status.mode === "fixture" ? "Demo snapshot. " : ""}Priced holdings: ${myr(wallet.value)}. Seven-day estimate: ${myr(wallet.pnl)}. Data provided by CoinGecko.`;
+      description = `${wallet.status.mode === "fixture" ? "Demo snapshot. " : ""}Priced holdings: ${myrAmount(wallet.value)}. Seven-day estimate: ${myrAmount(wallet.pnl)}. Data provided by CoinGecko.`;
     } catch {
       description =
         "Wallet values are temporarily unavailable. Open the digest to retry.";

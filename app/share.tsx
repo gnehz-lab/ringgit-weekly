@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { myr, percent, stamp } from "../lib/format";
+import { myr, myrAmount, percent, stamp } from "../lib/format";
 import { Credit } from "./ui";
 
 type Props = {
@@ -66,9 +66,9 @@ export function Share({ date, demo, movers, wallet }: Props) {
     if (wallet) {
       box(42, 979, 996, 241, "#dceac7");
       write("Solana wallet", 84, 1045, 38, "#13332b", true);
-      write(myr(wallet.value), 84, 1110, 53, "#13332b", true, 630);
+      write(myrAmount(wallet.value), 84, 1110, 53, "#13332b", true, 630);
       write(
-        `${wallet.count} priced holdings · 7-day estimate ${myr(wallet.pnl)}`,
+        `${wallet.count} priced holdings · 7-day estimate ${myrAmount(wallet.pnl)}`,
         84,
         1171,
         29,

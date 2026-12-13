@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getMarket, movers } from "../lib/market";
-import { myr, stamp } from "../lib/format";
+import { myr, myrAmount, stamp } from "../lib/format";
 import { Badge, Change, Meta, Spark } from "./ui";
 import { Share } from "./share";
 
@@ -53,7 +53,7 @@ export default async function Home({
         <div className="metrics">
           <article>
             <span>Global market value</span>
-            <strong>{myr(overview?.total_market_cap.myr)}</strong>
+            <strong>{myrAmount(overview?.total_market_cap.myr)}</strong>
           </article>
           <article>
             <span>Global 24h change · USD</span>
@@ -120,8 +120,8 @@ export default async function Home({
                       value={row.price_change_percentage_7d_in_currency}
                     />
                   </td>
-                  <td>{myr(row.market_cap)}</td>
-                  <td>{myr(row.total_volume)}</td>
+                  <td>{myrAmount(row.market_cap)}</td>
+                  <td>{myrAmount(row.total_volume)}</td>
                   <td>
                     <Spark
                       prices={row.sparkline_in_7d?.price}

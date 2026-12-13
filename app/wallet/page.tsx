@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exampleWallet, estimate, getWallet } from "../../lib/wallet";
 import { getMarket, movers } from "../../lib/market";
-import { myr, stamp } from "../../lib/format";
+import { myrAmount, stamp } from "../../lib/format";
 import { Badge, Change, Meta } from "../ui";
 import { Share } from "../share";
 
@@ -87,11 +87,11 @@ export default async function Wallet({
           <div className="metrics">
             <article>
               <span>Total priced value</span>
-              <strong>{myr(wallet.value)}</strong>
+              <strong>{myrAmount(wallet.value)}</strong>
             </article>
             <article>
               <span>7-day gain / loss estimate</span>
-              <strong>{myr(wallet.pnl)}</strong>
+              <strong>{myrAmount(wallet.pnl)}</strong>
             </article>
             <article>
               <span>Priced holdings with 7-day history</span>
@@ -133,7 +133,7 @@ export default async function Wallet({
                             maximumSignificantDigits: 9,
                           })}
                         </td>
-                        <td>{myr(row.qty * row.price!)}</td>
+                        <td>{myrAmount(row.qty * row.price!)}</td>
                         <td>
                           {wallet.value > 0
                             ? (
