@@ -13,7 +13,8 @@ export default async function Home({
 }: {
   searchParams: Promise<{ coin?: string }>;
 }) {
-  const { coin } = await searchParams;
+  const pages = process.env.RINGGIT_PAGES === "1";
+  const { coin } = pages ? { coin: undefined } : await searchParams;
   const report = await getMarket(
     typeof coin === "string" && /^[a-z0-9-]{1,90}$/.test(coin)
       ? coin

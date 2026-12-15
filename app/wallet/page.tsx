@@ -4,6 +4,7 @@ import { getMarket, movers } from "../../lib/market";
 import { myrAmount, stamp } from "../../lib/format";
 import { Badge, Change, Meta } from "../ui";
 import { Share } from "../share";
+import { OtherAddressNote } from "./other-address";
 
 export const dynamic = "force-dynamic";
 export default async function Wallet({
@@ -11,9 +12,14 @@ export default async function Wallet({
 }: {
   searchParams: Promise<{ address?: string }>;
 }) {
-  const params = await searchParams;
-  const address =
-    typeof params.address === "string" ? params.address.trim() : "";
+  const pages = process.env.RINGGIT_PAGES === "1";
+  const requested = pages
+    ? ""
+    : await searchParams.then((params) =>
+        typeof params.address === "string" ? params.address.trim() : "",
+      );
+  const exampleAddress = pages ? await exampleWallet() : "";
+  const address = pages ? exampleAddress : requested;
   const [example, market, result] = await Promise.all([
     exampleWallet(),
     getMarket(),
@@ -52,7 +58,7 @@ export default async function Wallet({
         </p>
       </section>
       <section className="panel lookup">
-        <form action="/wallet">
+        <form>
           <label htmlFor="address">Public Solana address</label>
           <div>
             <input
@@ -78,6 +84,9 @@ export default async function Wallet({
             {result.error}
           </p>
         )}
+        {pages && exampleAddress ? (
+          <OtherAddressNote example={exampleAddress} />
+        ) : null}
       </section>
       {wallet && (
         <section className="section" id="wallet-result">
