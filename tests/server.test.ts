@@ -168,3 +168,61 @@ it("serves Action metadata, preflight, mapping, and transaction-free wallet link
     );
   }
 });
+
+it("pages export keeps a fast public response and does not retry", async () => {
+  vi.stubEnv("RINGGIT_PAGES", "1");
+  vi.stubEnv("RINGGIT_DATA_MODE", "");
+  vi.stubEnv("COINGECKO_API_KEY", "");
+  const fetcher = vi.fn(async () => Response.json({ ok: true }));
+  vi.stubGlobal("fetch", fetcher);
+  const { gecko } = await import("../lib/coingecko");
+  expect(await gecko("/global", "global")).toMatchObject({
+    mode: "live-public",
+    data: { ok: true },
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("pages export aborts a hung request once and uses the snapshot", async () => {
+  vi.stubEnv("RINGGIT_PAGES", "1");
+  vi.stubEnv("RINGGIT_DATA_MODE", "");
+  vi.stubEnv("COINGECKO_API_KEY", "");
+  const fetcher = vi.fn(() => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", fetcher);
+  const { gecko } = await import("../lib/coingecko");
+  const started = Date.now();
+  expect(await gecko("/global", "global")).toMatchObject({ mode: "fixture" });
+  expect(Date.now() - started).toBeLessThan(12_000);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+}, 15_000);
+
+it("pages market falls back when every request hangs", async () => {
+  vi.stubEnv("RINGGIT_PAGES", "1");
+  vi.stubEnv("RINGGIT_DATA_MODE", "");
+  vi.stubEnv("COINGECKO_API_KEY", "");
+  vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+  const { getMarket } = await import("../lib/market");
+  const started = Date.now();
+  const report = await getMarket();
+  expect(report.status.mode).toBe("fixture");
+  expect(report.coins.length).toBeGreaterThan(0);
+  expect(report.cards.length).toBeGreaterThan(0);
+  expect(Date.now() - started).toBeLessThan(12_000);
+}, 15_000);
+
+it("pages wallet uses the bundled snapshot and does not touch the network", async () => {
+  vi.stubEnv("RINGGIT_PAGES", "1");
+  vi.stubEnv("RINGGIT_DATA_MODE", "");
+  vi.stubEnv("COINGECKO_API_KEY", "");
+  const fetcher = vi.fn(() => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", fetcher);
+  const { exampleWallet, getWallet } = await import("../lib/wallet");
+  const address = await exampleWallet();
+  const started = Date.now();
+  const wallet = await getWallet(address);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(wallet.isExample).toBe(true);
+  expect(wallet.positions.some((row) => row.price !== null)).toBe(true);
+  expect(wallet.status.mode).toBe("fixture");
+  expect(Date.now() - started).toBeLessThan(2_000);
+});

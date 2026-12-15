@@ -52,19 +52,33 @@ export async function fetchWallet(address: string) {
   const rpc = process.env.SOLANA_RPC_URL || publicRpc;
   async function call<T>(method: string, params: unknown[]): Promise<Rpc<T>> {
     const pages = process.env.RINGGIT_PAGES === "1";
-    const patched = fetch as typeof fetch & {
-      _nextOriginalFetch?: typeof fetch;
-    };
-    const call = pages ? (patched._nextOriginalFetch ?? fetch) : fetch;
-    const response = await call(rpc, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      ...(pages ? {} : { cache: "no-store" as const }),
-      signal: AbortSignal.timeout(pages ? 20000 : 7000),
-    });
-    if (!response.ok) throw new Error("RPC unavailable");
-    return response.json();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), pages ? 8_000 : 7_000);
+    try {
+      const patched = fetch as typeof fetch & {
+        _nextOriginalFetch?: typeof fetch;
+      };
+      const send = pages ? (patched._nextOriginalFetch ?? fetch) : fetch;
+      const attempt = send(rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        ...(pages ? {} : { cache: "no-store" as const }),
+        signal: controller.signal,
+      });
+      const response = pages
+        ? await new Promise<Response>((resolve, reject) => {
+            const fail = () =>
+              reject(new DOMException("The operation timed out.", "TimeoutError"));
+            controller.signal.addEventListener("abort", fail, { once: true });
+            attempt.then(resolve, reject);
+          })
+        : await attempt;
+      if (!response.ok) throw new Error("RPC unavailable");
+      return response.json() as Promise<Rpc<T>>;
+    } finally {
+      clearTimeout(timer);
+    }
   }
   const [balance, ...tokens] = await Promise.all([
     call<number>("getBalance", [address]),

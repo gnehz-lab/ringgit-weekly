@@ -10,26 +10,16 @@ const cache = new Map<
   { until: number; result: Promise<Sample<unknown> | null> }
 >();
 let circuitUntil = 0;
-let pace: Promise<unknown> = Promise.resolve();
+const pagesTimeout = 8_000;
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function pagesExport() {
+  return process.env.RINGGIT_PAGES === "1";
 }
 
 function networkFetch(input: string, init: RequestInit) {
-  if (process.env.RINGGIT_PAGES !== "1") return fetch(input, init);
+  if (!pagesExport()) return fetch(input, init);
   const patched = fetch as typeof fetch & { _nextOriginalFetch?: typeof fetch };
   return (patched._nextOriginalFetch ?? fetch)(input, init);
-}
-
-function paced<T>(work: () => Promise<T>) {
-  if (process.env.RINGGIT_PAGES !== "1") return work();
-  const run = pace.then(work, work);
-  pace = run.then(
-    () => wait(1200),
-    () => wait(1200),
-  );
-  return run;
 }
 
 export function dataMode(): Mode {
@@ -42,39 +32,40 @@ async function request<T>(
   mode: Mode,
   fixture?: string,
 ): Promise<Sample<T> | null> {
-  const pages = process.env.RINGGIT_PAGES === "1";
+  const pages = pagesExport();
   if (mode !== "fixture" && Date.now() >= circuitUntil) {
+    const controller = pages ? new AbortController() : null;
+    const timer = pages
+      ? setTimeout(() => controller?.abort(), pagesTimeout)
+      : null;
     try {
       const key = process.env.COINGECKO_API_KEY;
       let base = mode === "live-pro" ? proBase : publicBase;
       let effective = mode;
-      const fetchAt = (header?: string) =>
-        networkFetch(base + path, {
+      const fetchAt = (header?: string) => {
+        const signal = pages ? controller!.signal : AbortSignal.timeout(4500);
+        const attempt = networkFetch(base + path, {
           headers: header && key ? { [header]: key } : undefined,
           ...(pages ? {} : { cache: "no-store" as const }),
-          signal: AbortSignal.timeout(pages ? 20000 : 4500),
+          signal,
         });
-      const response = await paced(async () => {
-        let current = await fetchAt(
-          mode === "live-pro" ? "x-cg-pro-api-key" : undefined,
-        );
-        if (mode === "live-pro" && [401, 403].includes(current.status)) {
-          base = publicBase;
-          effective = "live-public";
-          current = await fetchAt("x-cg-demo-api-key");
-        }
-        for (
-          let attempt = 1;
-          pages && current.status === 429 && attempt <= 4;
-          attempt++
-        ) {
-          await wait(1500 * attempt);
-          current = await fetchAt(
-            effective === "live-pro" ? "x-cg-pro-api-key" : undefined,
-          );
-        }
-        return current;
-      });
+        if (!pages || !controller) return attempt;
+        return new Promise<Response>((resolve, reject) => {
+          const fail = () =>
+            reject(new DOMException("The operation timed out.", "TimeoutError"));
+          if (controller.signal.aborted) fail();
+          else controller.signal.addEventListener("abort", fail, { once: true });
+          attempt.then(resolve, reject);
+        });
+      };
+      let response = await fetchAt(
+        mode === "live-pro" ? "x-cg-pro-api-key" : undefined,
+      );
+      if (mode === "live-pro" && [401, 403].includes(response.status)) {
+        base = publicBase;
+        effective = "live-public";
+        response = await fetchAt("x-cg-demo-api-key");
+      }
       if (response.ok)
         return {
           data: await response.json(),
@@ -82,10 +73,13 @@ async function request<T>(
           fetchedAt: new Date().toISOString(),
           mode: effective,
         };
-      if (response.status === 429 && fixture && !pages)
-        circuitUntil = Date.now() + 60_000;
+      if (response.status === 429 && fixture) circuitUntil = Date.now() + 60_000;
     } catch {
+      // A stalled Pages build must not retry. Later calls use snapshots.
+      if (pages) circuitUntil = Date.now() + 60_000;
       // Upstream errors may contain credentials. Only return data or an unavailable result.
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
   const saved = fixture ? await readFixture<T>(fixture) : null;

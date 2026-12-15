@@ -11,7 +11,7 @@ const config: NextConfig = {
         output: "export",
         basePath: "/ringgit-weekly",
         trailingSlash: true,
-        staticPageGenerationTimeout: 180,
+        staticPageGenerationTimeout: 60,
         experimental: { cpus: 1, staticGenerationMaxConcurrency: 1 },
       }
     : {}),

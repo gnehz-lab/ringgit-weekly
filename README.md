@@ -14,7 +14,7 @@ npm install && cp .env.example .env.local && npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Select **Solana wallet → Try the example address** to see the wallet digest. Use **Preview share card → Download PNG** to export. Online demo: [https://gnehz-lab.github.io/ringgit-weekly/](https://gnehz-lab.github.io/ringgit-weekly/).
 
-The hosted demo is a static GitHub Pages build of this site (`npm run pages`). It calls CoinGecko's public API with no key while the pages are built, and uses the bundled snapshots whenever that API is unavailable. The sample wallet digest is included on the wallet page. Solana Actions still run from the local server. A repository admin must set Settings → Pages → Build and deployment → Source to GitHub Actions once, then re-run the Deploy GitHub Pages workflow. That setting is what publishes the URL.
+The hosted demo is a static GitHub Pages build of this site (`npm run pages`). The market page calls CoinGecko's public API with no key and uses the bundled snapshots if a request does not finish within 8 seconds. The wallet page on that build uses the bundled sample wallet, so the export does not wait on Solana or per-mint lookups. Solana Actions still run from the local server.
 
 [.env.example](.env.example) contains empty placeholders for `COINGECKO_API_KEY`, `SOLANA_RPC_URL`, and `RINGGIT_DATA_MODE`. For a repeatable demo, run `RINGGIT_DATA_MODE=fixture npm run dev`. Optionally use `RINGGIT_COIN_IDS` for a comma-separated live watchlist. Bitcoin remains available as the market benchmark and snapshots use the default watchlist.
 

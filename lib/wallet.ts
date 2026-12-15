@@ -16,14 +16,12 @@ export async function getWallet(address: string) {
     throw new Error("Enter a valid public Solana address.");
   const saved = await readFixture<WalletSnapshot>("wallet");
   const mode = dataMode();
+  const pages = process.env.RINGGIT_PAGES === "1";
   const isExample = saved?.data.address === address;
   let holdings;
   let rpcSample: Sample<WalletSnapshot> | null = null;
   let balanceTime = new Date().toISOString();
-  try {
-    if (mode === "fixture" && isExample) throw new Error();
-    holdings = await fetchWallet(address);
-  } catch {
+  if (pages) {
     if (!saved || !isExample)
       throw new Error(
         "Solana balances are temporarily unavailable. Try again shortly or try the example address.",
@@ -31,7 +29,21 @@ export async function getWallet(address: string) {
     holdings = parseWallet(saved.data.balance, saved.data.tokens);
     rpcSample = { ...saved, mode: "fixture" };
     balanceTime = saved.fetchedAt;
+  } else {
+    try {
+      if (mode === "fixture" && isExample) throw new Error();
+      holdings = await fetchWallet(address);
+    } catch {
+      if (!saved || !isExample)
+        throw new Error(
+          "Solana balances are temporarily unavailable. Try again shortly or try the example address.",
+        );
+      holdings = parseWallet(saved.data.balance, saved.data.tokens);
+      rpcSample = { ...saved, mode: "fixture" };
+      balanceTime = saved.fetchedAt;
+    }
   }
+  const quoteMode = pages ? "fixture" : undefined;
   holdings.sort((a, b) => b.qty - a.qty);
   const lookup = holdings.filter((row) => row.mint !== "SOL").slice(0, 25);
   const contracts: (Sample<{ id: string }> | null)[] = [];
@@ -43,6 +55,7 @@ export async function getWallet(address: string) {
           gecko<{ id: string }>(
             `/coins/solana/contract/${row.mint}`,
             "mint-" + row.mint,
+            quoteMode,
           ),
         ),
       )),
@@ -60,15 +73,18 @@ export async function getWallet(address: string) {
         gecko<Record<string, { myr: number; last_updated_at: number }>>(
           `/simple/price?ids=${ids.join(",")}&vs_currencies=myr&include_last_updated_at=true`,
           "prices",
+          quoteMode,
         ),
         gecko<Coin[]>(
           `/coins/markets?vs_currency=myr&ids=${ids.join(",")}&price_change_percentage=24h,7d`,
           "markets-myr",
+          quoteMode,
         ),
         ...ids.map((id) =>
           gecko<Chart>(
             `/coins/${id}/market_chart?vs_currency=myr&days=7`,
             "chart-" + id,
+            quoteMode,
           ),
         ),
       ])
